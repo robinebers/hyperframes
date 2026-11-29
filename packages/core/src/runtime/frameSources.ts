@@ -17,6 +17,9 @@ export interface FrameSource {
   length?: () => number | undefined;
   picture?: () => { canvas: HTMLCanvasElement; time: number; frame?: VideoFrame } | null;
   dispose?: () => void;
+  file?: string;
+  prefetch?: () => void;
+  release?: () => void;
 }
 
 interface RegisteredSource {
@@ -36,6 +39,15 @@ export const hasFrameSource = (element: unknown): boolean =>
 
 export const frameSourceReceived = (element: Element): number | undefined =>
   sources.get(element)?.source.received?.();
+
+export const frameSourceFile = (element: Element): string | undefined =>
+  sources.get(element)?.source.file;
+
+export const frameSourcePrefetch = (element: Element): void =>
+  sources.get(element)?.source.prefetch?.();
+
+export const frameSourceRelease = (element: Element): void =>
+  sources.get(element)?.source.release?.();
 
 export const frameSourcePicture = (element: Element) =>
   sources.get(element)?.source.picture?.() ?? null;
