@@ -892,6 +892,38 @@ describe("materializeExtractedFramesForCompiledDir", () => {
     expect(follower.framePaths.get(0)).toBe(posix.join(ownDir, "frame_00001.jpg"));
   });
 
+  it("gives a deferred clip that shares another clip's window an empty folder of its own", () => {
+    const compiledDir = posix.resolve("/plan/compiled");
+    const leaderDir = posix.join(compiledDir, "__hyperframes_video_frames", "clip-a");
+    const follower = {
+      videoId: "clip-b",
+      outputDir: leaderDir,
+      framePaths: new Map<number, string>(),
+      deferredRange: { startTime: 0, durationSeconds: 2, format: "jpg" as const },
+    };
+    const made: string[] = [];
+
+    materializeExtractedFramesForCompiledDir([follower], compiledDir, {
+      pathModule: posix,
+      fileSystem: {
+        existsSync: () => false,
+        mkdirSync: (path) => {
+          made.push(path);
+        },
+        symlinkSync: () => {
+          throw new Error("a deferred clip must not link to another clip's folder");
+        },
+        cpSync: () => {
+          throw new Error("a deferred clip must not copy another clip's folder");
+        },
+      },
+    });
+
+    const ownDir = posix.join(compiledDir, "__hyperframes_video_frames", "clip-b");
+    expect(made).toEqual([ownDir]);
+    expect(follower.outputDir).toBe(ownDir);
+  });
+
   // fallow-ignore-next-line code-duplication
   it("remaps Windows cache frames under compiledDir using only the frame basename", () => {
     const compiledDir = win32.resolve("C:\\compiled");

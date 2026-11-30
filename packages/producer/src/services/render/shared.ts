@@ -506,7 +506,10 @@ export function createCompiledFrameSrcResolver(
   };
 }
 
-type MaterializedExtractedFrames = Pick<ExtractedFrames, "videoId" | "outputDir" | "framePaths">;
+type MaterializedExtractedFrames = Pick<
+  ExtractedFrames,
+  "videoId" | "outputDir" | "framePaths" | "deferredRange"
+>;
 
 type MaterializePathModule = {
   resolve: (...segments: string[]) => string;
@@ -728,6 +731,12 @@ export function materializeExtractedFramesForCompiledDir(
     const resolvedOut = pathModule.resolve(ext.outputDir);
     const linkPath = pathModule.join(compiledFrameRoot, mediaIdPathSegment(ext.videoId));
     if (resolvedOut === linkPath) continue;
+    if (ext.deferredRange) {
+      // Its frames are extracted later into this folder, with its own shown size.
+      fileSystem.mkdirSync(linkPath, { recursive: true });
+      ext.outputDir = linkPath;
+      continue;
+    }
 
     if (!fileSystem.existsSync(linkPath)) {
       fileSystem.mkdirSync(pathModule.dirname(linkPath), { recursive: true });
