@@ -3369,7 +3369,7 @@ export function initSandboxRuntimeModular(): void {
   ) => {
     // A hold for data is still playing: fetching other clips now would take bandwidth from the starved one.
     const playing = clock.isPlaying() || bufferingFor.length > 0;
-    if (!(visible && playing)) armedFrom.delete(el);
+    if (!(visible && (playing || hasFrameSource(el)))) armedFrom.delete(el);
     else if (!armedFrom.has(el)) {
       armedFrom.add(el);
       armNextOnTrack(el);
