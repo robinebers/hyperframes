@@ -1132,9 +1132,10 @@ describe("resolveChunkCaptureWorkers", () => {
     expect(resolveChunkCaptureWorkers(99, 3, 5)).toBe(4);
   });
 
-  it("never lowers the machine-wide sizing", () => {
-    expect(resolveChunkCaptureWorkers(121, 3, 1)).toBe(3);
+  it("keeps the machine-wide sizing within the budget, and caps it at the budget", () => {
     expect(resolveChunkCaptureWorkers(30, 2, 5)).toBe(2);
+    expect(resolveChunkCaptureWorkers(121, 3, 1)).toBe(1);
+    expect(resolveChunkCaptureWorkers(149 * 30, 4, 2)).toBe(2);
   });
 
   it("gives a 28-frame chunk of 3.6x frames three browsers; a light 75-frame chunk is unchanged", () => {

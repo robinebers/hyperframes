@@ -540,14 +540,18 @@ async function handleAudio(event: AudioEvent, deps?: HandlerDeps): Promise<Audio
 
 // ── RenderChunk ─────────────────────────────────────────────────────────────
 
-// Twice a 4K capture browser's peak memory, so half the function stays free.
-const LAMBDA_MB_PER_CAPTURE_BROWSER = 2048;
+// A capture browser's memory at 1080p. Its peak grows with about the square root of the frame's
+// pixels: a heavy page (8 full-frame videos, graded) measured 1.9 GB at 1080p and 3.1 GB at 4K.
+const LAMBDA_MB_PER_1080P_CAPTURE_BROWSER = 2048;
+const PIXELS_1080P = 1920 * 1080;
 
-/** Capture browsers this function can host: by its memory, leaving one core to Node and ffmpeg. */
-function lambdaMaxCaptureWorkers(): number | undefined {
+/** Capture browsers this function can host for frames of `pixels`: by its memory, leaving one core to Node and ffmpeg. */
+function lambdaMaxCaptureWorkers(pixels: number): number | undefined {
   const memoryMb = Number(process.env.AWS_LAMBDA_FUNCTION_MEMORY_SIZE);
   if (!(memoryMb > 0)) return undefined;
-  const byMemory = Math.floor(memoryMb / LAMBDA_MB_PER_CAPTURE_BROWSER);
+  const mbPerBrowser =
+    LAMBDA_MB_PER_1080P_CAPTURE_BROWSER * Math.sqrt(Math.max(1, pixels / PIXELS_1080P));
+  const byMemory = Math.floor(memoryMb / mbPerBrowser);
   return Math.max(1, Math.min(byMemory, availableParallelism() - 1));
 }
 
@@ -566,7 +570,7 @@ async function handleRenderChunk(
   const chromeMs = Date.now() - chromeStarted;
   const work = mkdtempSync(join(deps?.tmpRoot ?? tmpdir(), "hf-lambda-chunk-v2-"));
   try {
-    const { planDir } = await downloadAndMaterializePlanV2(
+    const { planDir, manifest } = await downloadAndMaterializePlanV2(
       s3,
       event,
       { role: "chunk", chunkIndex: event.ChunkIndex },
@@ -580,7 +584,7 @@ async function handleRenderChunk(
     );
     const primitiveStarted = Date.now();
     const result = await primitive(planDir, event.ChunkIndex, chunkOutputBase, {
-      maxCaptureWorkers: lambdaMaxCaptureWorkers(),
+      maxCaptureWorkers: lambdaMaxCaptureWorkers(manifest.width * manifest.height),
       interleaveCapture: true,
     });
     logEvent({

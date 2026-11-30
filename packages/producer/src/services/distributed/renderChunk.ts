@@ -223,8 +223,8 @@ export interface RenderChunkOptions {
    */
   frameRange?: ChunkFrameRange;
   /**
-   * Capture browsers the runtime can host. Raises the machine-wide sizing up to
-   * this many, one browser per 20 frames; never lowers it.
+   * Capture browsers the runtime can host, at most. Raises the machine-wide
+   * sizing up to this many, one browser per 20 frames, and caps it.
    */
   maxCaptureWorkers?: number;
   interleaveCapture?: boolean;
@@ -237,7 +237,7 @@ export function interleavesCapture(overlapping: boolean, options?: RenderChunkOp
 /** A browser starts in about 3 s, a small share of 20 frames' capture. */
 const MIN_FRAMES_PER_CHUNK_BROWSER = 20;
 
-/** Capture browsers for a chunk: the machine-wide sizing, raised by the runtime's budget. */
+/** Capture browsers for a chunk: the machine-wide sizing, raised to one per 20 frames, within the runtime's budget. */
 export function resolveChunkCaptureWorkers(
   framesInChunk: number,
   machineSized: number,
@@ -245,7 +245,7 @@ export function resolveChunkCaptureWorkers(
 ): number {
   if (maxCaptureWorkers === undefined) return machineSized;
   const byFrames = Math.floor(framesInChunk / MIN_FRAMES_PER_CHUNK_BROWSER);
-  return Math.max(machineSized, Math.floor(Math.min(maxCaptureWorkers, byFrames)));
+  return Math.max(1, Math.min(maxCaptureWorkers, Math.max(machineSized, byFrames)));
 }
 
 /** The frames a chunk renders: its slice, or a validated sub-range of it. */
