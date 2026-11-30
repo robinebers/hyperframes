@@ -3633,7 +3633,7 @@ export function initSandboxRuntimeModular(): void {
           isVisibleNow,
           loadsAhead &&
             (playerFrame
-              ? nextTakeClips(currentTime).has(rawNode)
+              ? (upcoming || !hasFrameSource(rawNode)) && nextTakeClips(currentTime).has(rawNode)
               : upcoming || mediaStaysDue(rawNode, visibleAt, currentTime)),
           currentTime,
           loadsAhead && dueAtLoopStart(rawNode, visibleAt),
