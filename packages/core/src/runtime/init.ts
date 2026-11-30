@@ -3300,7 +3300,10 @@ export function initSandboxRuntimeModular(): void {
     const clips = buildRuntimeMediaCache(
       Array.from(metadataBoundMedia).filter(
         (m) =>
-          m.isConnected && parseAuthoredTrack(m, Number.NaN) === track && hostOf(m) === hostOf(el),
+          m.isConnected &&
+          hostOf(m) === hostOf(el) &&
+          (parseAuthoredTrack(m, Number.NaN) === track ||
+            (hasFrameSource(el) && isVideoElement(m))),
       ),
     ).mediaClips;
     const end = clips.find((clip) => clip.el === el)?.end ?? Number.NaN;
