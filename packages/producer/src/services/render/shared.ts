@@ -726,9 +726,9 @@ export function materializeExtractedFramesForCompiledDir(
 
   for (const ext of extracted) {
     const resolvedOut = pathModule.resolve(ext.outputDir);
-    if (isPathInside(resolvedOut, resolvedCompiledDir, { pathModule })) continue;
-
     const linkPath = pathModule.join(compiledFrameRoot, mediaIdPathSegment(ext.videoId));
+    if (resolvedOut === linkPath) continue;
+
     if (!fileSystem.existsSync(linkPath)) {
       fileSystem.mkdirSync(pathModule.dirname(linkPath), { recursive: true });
       stageExtractedFrameDir(
