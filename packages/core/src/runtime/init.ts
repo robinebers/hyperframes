@@ -92,7 +92,10 @@ import { createD3Adapter } from "./adapters/d3";
 import { createTypegpuAdapter } from "./adapters/typegpu";
 import {
   createFrameSourceAdapter,
+  frameSourceFile,
+  frameSourcePrefetch,
   frameSourceReceived,
+  frameSourceRelease,
   frameSourceTimeAt,
   frameSourceWaitsAt,
   hasFrameSource,
@@ -3136,7 +3139,10 @@ export function initSandboxRuntimeModular(): void {
   const NEXT_TAKE_SPAN_SECONDS = 0.5;
   let nextTakes: { t: number; bound: number; clips: Set<HTMLMediaElement> } | null = null;
   const fileOf = (el: HTMLMediaElement) =>
-    unproxiedSrc(el) ?? el.querySelector("source")?.getAttribute("src") ?? "";
+    unproxiedSrc(el) ??
+    el.querySelector("source")?.getAttribute("src") ??
+    frameSourceFile(el) ??
+    "";
   const nextTakeClips = (t: number): Set<HTMLMediaElement> => {
     if (nextTakes?.t === t && nextTakes.bound === metadataBoundMedia.size) return nextTakes.clips;
     const byFile = new Map<string, { el: HTMLMediaElement; start: number }[]>();
@@ -3262,7 +3268,12 @@ export function initSandboxRuntimeModular(): void {
   const onPrefetchSettled = (event: Event) => {
     const el = event.currentTarget as HTMLMediaElement;
     // A load() queues a suspend of the stopped fetch before the new one starts; only a playable clip is done.
-    if (event.type !== "error" && el.readyState < 3) return;
+    if (
+      event.type !== "error" &&
+      el.readyState < 3 &&
+      !(event.type === "canplay" && hasFrameSource(el))
+    )
+      return;
     endPrefetch(el);
     fillPrefetchSlots();
   };
@@ -3282,13 +3293,17 @@ export function initSandboxRuntimeModular(): void {
     if (prefetching.has(el) || el.readyState >= 3) return;
     prefetching.add(el);
     for (const type of PREFETCH_SETTLED_EVENTS) el.addEventListener(type, onPrefetchSettled);
+    frameSourcePrefetch(el);
   };
   const armNextOnTrack = (el: HTMLMediaElement) => {
     const track = parseAuthoredTrack(el, Number.NaN);
     const clips = buildRuntimeMediaCache(
       Array.from(metadataBoundMedia).filter(
         (m) =>
-          m.isConnected && parseAuthoredTrack(m, Number.NaN) === track && hostOf(m) === hostOf(el),
+          m.isConnected &&
+          hostOf(m) === hostOf(el) &&
+          (parseAuthoredTrack(m, Number.NaN) === track ||
+            (hasFrameSource(el) && isVideoElement(m))),
       ),
     ).mediaClips;
     const end = clips.find((clip) => clip.el === el)?.end ?? Number.NaN;
@@ -3357,7 +3372,7 @@ export function initSandboxRuntimeModular(): void {
   ) => {
     // A hold for data is still playing: fetching other clips now would take bandwidth from the starved one.
     const playing = clock.isPlaying() || bufferingFor.length > 0;
-    if (!(visible && playing)) armedFrom.delete(el);
+    if (!(visible && (playing || hasFrameSource(el)))) armedFrom.delete(el);
     else if (!armedFrom.has(el)) {
       armedFrom.add(el);
       armNextOnTrack(el);
@@ -3391,6 +3406,7 @@ export function initSandboxRuntimeModular(): void {
     }
     mediaNearPlayhead.set(el, near);
     if (!near) {
+      frameSourceRelease(el);
       const wasPreloading = el.preload !== "none";
       setRuntimePreload(el, "none");
       const video = freesBufferedVideo(el);
@@ -3620,7 +3636,7 @@ export function initSandboxRuntimeModular(): void {
           isVisibleNow,
           loadsAhead &&
             (playerFrame
-              ? nextTakeClips(currentTime).has(rawNode)
+              ? (upcoming || !hasFrameSource(rawNode)) && nextTakeClips(currentTime).has(rawNode)
               : upcoming || mediaStaysDue(rawNode, visibleAt, currentTime)),
           currentTime,
           loadsAhead && dueAtLoopStart(rawNode, visibleAt),
